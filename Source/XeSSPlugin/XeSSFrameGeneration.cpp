@@ -42,7 +42,7 @@ namespace
     }
   }
 
-  ID3D12Resource* GetResource(plGALDevice& ref_device, plGALTextureHandle hTexture)
+  ID3D12Resource* GetFrameGenResource(plGALDevice& ref_device, plGALTextureHandle hTexture)
   {
     plGALNativeTexture texture;
     if (hTexture.IsInvalidated() || ref_device.GetNativeTexture(hTexture, texture).Failed())
@@ -378,8 +378,8 @@ void plFrameGenerationBackendXeSS::ExecuteSceneInputs(plGALCommandEncoder& ref_e
     m_bWarnedDepth = true;
   }
 
-  ID3D12Resource* pDepth = GetResource(device, params.m_hDepth);
-  ID3D12Resource* pVelocity = GetResource(device, params.m_hVelocity);
+  ID3D12Resource* pDepth = GetFrameGenResource(device, params.m_hDepth);
+  ID3D12Resource* pVelocity = GetFrameGenResource(device, params.m_hVelocity);
   if (pDepth == nullptr || pVelocity == nullptr)
   {
     if (!m_bWarnedVelocity)
@@ -445,7 +445,7 @@ void plFrameGenerationBackendXeSS::ExecuteHudless(plGALCommandEncoder& ref_encod
     return;
 
   plGALDevice& device = ref_encoder.GetDevice();
-  ID3D12Resource* pHudless = GetResource(device, params.m_hHudless);
+  ID3D12Resource* pHudless = GetFrameGenResource(device, params.m_hHudless);
   if (pHudless == nullptr)
     return;
 
