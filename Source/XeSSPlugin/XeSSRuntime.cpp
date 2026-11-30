@@ -9,6 +9,33 @@
 
 namespace
 {
+  /// plPlugin may load the plugin from a copy at "<plugin dir>/loaded/<N>/", so the original stays writable. The copy
+  /// folder holds the plugin alone; this returns the plugin directory above it.
+  void SkipPluginCopyDirectory(plStringBuilder& inout_sDir)
+  {
+    plStringBuilder sDir = inout_sDir;
+    sDir.MakeCleanPath();
+    sDir.Trim(nullptr, "/");
+
+    const plStringView sCopyNumber = sDir.GetFileName();
+    if (sCopyNumber.IsEmpty())
+      return;
+
+    for (const char* szChar = sCopyNumber.GetStartPointer(); szChar < sCopyNumber.GetEndPointer(); ++szChar)
+    {
+      if (*szChar < '0' || *szChar > '9')
+        return;
+    }
+
+    sDir.PathParentDirectory();
+    sDir.Trim(nullptr, "/");
+    if (!sDir.GetFileName().IsEqual_NoCase("loaded"))
+      return;
+
+    sDir.PathParentDirectory();
+    inout_sDir = sDir;
+  }
+
   plMutex s_Mutex;
 
   bool s_bLibrariesTried = false;
@@ -104,6 +131,7 @@ plStringBuilder plXeSSRuntime::GetPluginDirectory()
 
   plStringBuilder sPath = plStringUtf8(szPath).GetData();
   sPath.PathParentDirectory();
+  SkipPluginCopyDirectory(sPath);
   return sPath;
 }
 
