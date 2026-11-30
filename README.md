@@ -26,3 +26,10 @@ Adds **Intel XeSS 3** to three engine frameworks (RendererCore/Upscaling and Ren
 D3D12 (Windows). Ships Intel's libxess.dll, libxess_fg.dll and libxell.dll under the Intel Simplified Software License (from the SDK submodule ThirdParty/XeSS). The plugin delay-loads libxess_fg.dll and libxell.dll from its own directory, so a missing library only marks the backends unsupported. The Vulkan path needs instance/device extensions at device creation, which the engine does not expose yet.
 
 Clone with `git clone --recurse-submodules` (or run `git submodule update --init`): the vendor SDK is the submodule under `ThirdParty/`, pinned to a release. Build against an engine SDK: set `PLASMA_SDK_ROOT` to the engine root, then `plasmabuild build XeSSPlugin` in this directory.
+
+## Release status
+
+To do before a full release: the frame generation build in the local package folder still fails in a unity build (both XeSSUpscaler.cpp and XeSSFrameGeneration.cpp define GetResource), so it is not built here yet. Do not publish or tag it for full release until user testing passes on real hardware:
+
+- Intel Arc GPUs: XeSS Frame Generation 3x/4x modes, and Xe Low Latency.
+- NVIDIA and AMD GPUs: XeSS Frame Generation 2x.
