@@ -8,18 +8,18 @@
 PackageInfo
 {
 	string %Id{"plasma.xess"}
-	string %Version{"1.1.0"}
+	string %Version{"1.2.0"}
 	string %Publisher{"PlasmaTechnology"}
 	string %License{"MIT"}
 	string %Homepage{"https://plasmagameengine.com"}
 
-	string %MinEngineVersion{"0.13.0"}
+	string %MinEngineVersion{"0.14.0"}
 	string %MaxEngineVersion{""}
-	string %AbiTag{"win64-msvc19-0.13.0-abi7-dev"}
+	string %AbiTag{"win64-msvc19-0.14.0-abi7-dev"}
 
 	string %DisplayName{"Intel XeSS"}
 	string %Category{"Rendering"}
-	string %Description{"Adds Intel XeSS 3 on D3D12: Xe Super Sampling as a temporal upscaler (Rendering.Upscaler = XeSS), XeSS Frame Generation (Rendering.FrameGeneration = XeSS; up to 4x on Intel Arc GPUs, 2x on other GPUs with Shader Model 6.4) and Xe Low Latency (Rendering.LowLatency.Backend = XeLL), which frame generation turns on itself. On non-Intel GPUs XeLL only reduces latency while XeSS Frame Generation runs. Vulkan is not supported yet. Can be installed alongside the other upscaler and frame generation packages; the game settings choose between them. Third-party notice: ships Intel's libxess.dll, libxess_fg.dll and libxell.dll under the Intel Simplified Software License (XeSS-LICENSE.txt, XeSS-third-party-programs.txt)."}
+	string %Description{"Adds Intel XeSS 3: Xe Super Sampling as a temporal upscaler (Rendering.Upscaler = XeSS) on D3D12 and Vulkan, and on D3D12 XeSS Frame Generation (Rendering.FrameGeneration = XeSS; up to 4x on Intel Arc GPUs, 2x on other GPUs with Shader Model 6.4) and Xe Low Latency (Rendering.LowLatency.Backend = XeLL), which frame generation turns on itself. On non-Intel GPUs XeLL only reduces latency while XeSS Frame Generation runs. On Vulkan only Xe Super Sampling is available; XeSS Frame Generation and XeLL are D3D12 only in the XeSS SDK. Can be installed alongside the other upscaler and frame generation packages; the game settings choose between them. Third-party notice: ships Intel's libxess.dll, libxess_fg.dll and libxell.dll under the Intel Simplified Software License (XeSS-LICENSE.txt, XeSS-third-party-programs.txt)."}
 	string %Icon{"Branding/XeSSIcon.png"}
 	string %Banner{"Branding/XeSSBanner.png"}
 

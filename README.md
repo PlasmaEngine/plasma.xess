@@ -23,7 +23,7 @@ Adds **Intel XeSS 3** to three engine frameworks (RendererCore/Upscaling and Ren
 
 ## Platform
 
-D3D12 (Windows). Ships Intel's libxess.dll, libxess_fg.dll and libxell.dll under the Intel Simplified Software License (from the SDK submodule ThirdParty/XeSS). The plugin delay-loads libxess_fg.dll and libxell.dll from its own directory, so a missing library only marks the backends unsupported. The Vulkan path needs instance/device extensions at device creation, which the engine does not expose yet.
+D3D12 and Vulkan (Windows). On Vulkan only Xe Super Sampling runs; XeSS Frame Generation and XeLL are D3D12 only in Intel's SDK. Ships Intel's libxess.dll, libxess_fg.dll and libxell.dll under the Intel Simplified Software License (from the SDK submodule ThirdParty/XeSS). The plugin delay-loads libxess_fg.dll and libxell.dll from its own directory, so a missing library only marks the backends unsupported. On Vulkan the plugin registers a plGALVulkanNativeHook that asks for what libxess.dll reports (Vulkan 1.3, VK_EXT_mutable_descriptor_type, shaderInt8, scalarBlockLayout, shaderIntegerDotProduct, mutableDescriptorType); when the plugin loads after the device was created, the engine's vendor extension list (Rendering.Vulkan.VendorExtensions, on by default) enables the same set.
 
 Clone with `git clone --recurse-submodules` (or run `git submodule update --init`): the vendor SDK is the submodule under `ThirdParty/`, pinned to a release. Build against an engine SDK: set `PLASMA_SDK_ROOT` to the engine root, then `plasmabuild build XeSSPlugin` in this directory.
 

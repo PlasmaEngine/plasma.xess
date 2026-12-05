@@ -25,6 +25,9 @@ public static class PlasmaPackageXeSS
         }
         rules.PublicIncludePaths.Add(Path.Combine(sdkRoot, "inc"));
 
+        // xess_vk.h includes vulkan/vulkan.h; the types come from the engine's Vulkan headers.
+        rules.PrivateIncludePaths.Add(Path.Combine(PlasmaPackageSdk.Root, "Code", "ThirdParty", "Vulkan-Headers", "include"));
+
         // XeSS-FG and XeLL are linked through their import libraries but delay-loaded: the plugin loads them from its
         // own directory first, so the plugin still loads (and only reports them unsupported) when they are missing.
         rules.PrivateLibraries.Add(Path.Combine(sdkRoot, "lib", "libxess_fg.lib"));

@@ -6,11 +6,13 @@
 #include <RendererFoundation/CommandEncoder/CommandEncoder.h>
 #include <RendererFoundation/Device/Device.h>
 #include <XeSSPlugin/XeSSRuntime.h>
+#include <XeSSPlugin/XeSSVulkan.h>
 
 #include <d3d12.h>
 #include <xess/xess_d3d12.h>
 
-/// Intel Xe Super Sampling on D3D12. Runs on any GPU with Shader Model 6.4; Intel Arc GPUs use their XMX units.
+/// Intel Xe Super Sampling on D3D12 and Vulkan. Runs on any GPU with Shader Model 6.4 (D3D12) or Vulkan 1.3; Intel Arc
+/// GPUs use their XMX units. The Vulkan path lives in XeSSVulkan.cpp.
 ///
 /// libxess.dll is loaded at run time from the plugin's directory, so a missing library only marks the backend
 /// unsupported.
@@ -53,51 +55,60 @@ PL_BEGIN_DYNAMIC_REFLECTED_TYPE(plUpscalerBackendXeSS, 1, plRTTIDefaultAllocator
 PL_END_DYNAMIC_REFLECTED_TYPE;
 // clang-format on
 
+/// Within a mode the input size may still change from frame to frame (dynamic resolution).
+xess_quality_settings_t plXeSS::SelectQuality(const plUpscalerContextDesc& desc)
+{
+  const float fRatio = static_cast<float>(desc.m_uiDisplayWidth) / plMath::Max(1.0f, static_cast<float>(desc.m_uiMaxRenderWidth));
+
+  struct Mode
+  {
+    xess_quality_settings_t m_Setting;
+    float m_fRatio;
+  };
+  const Mode modes[] = {
+    {XESS_QUALITY_SETTING_AA, 1.0f},
+    {XESS_QUALITY_SETTING_ULTRA_QUALITY_PLUS, 1.2f},
+    {XESS_QUALITY_SETTING_ULTRA_QUALITY, 1.3f},
+    {XESS_QUALITY_SETTING_QUALITY, 1.5f},
+    {XESS_QUALITY_SETTING_BALANCED, 1.7f},
+    {XESS_QUALITY_SETTING_PERFORMANCE, 2.0f},
+    {XESS_QUALITY_SETTING_ULTRA_PERFORMANCE, 3.0f},
+  };
+
+  xess_quality_settings_t best = XESS_QUALITY_SETTING_QUALITY;
+  float fBestError = plMath::MaxValue<float>();
+  for (const Mode& mode : modes)
+  {
+    const float fError = plMath::Abs(mode.m_fRatio - fRatio);
+    if (fError < fBestError)
+    {
+      fBestError = fError;
+      best = mode.m_Setting;
+    }
+  }
+  return best;
+}
+
+plUInt32 plXeSS::GetInitFlags(const plUpscalerContextDesc& desc)
+{
+  plUInt32 uiFlags = XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK;
+  if (desc.m_bDepthInverted)
+    uiFlags |= XESS_INIT_FLAG_INVERTED_DEPTH;
+  if (!desc.m_bHDR)
+    uiFlags |= XESS_INIT_FLAG_LDR_INPUT_COLOR;
+  return uiFlags;
+}
+
+void plXeSS::Log(const char* szMessage, xess_logging_level_t level)
+{
+  if (level >= XESS_LOGGING_LEVEL_ERROR)
+    plLog::Error("XeSS: {}", szMessage);
+  else
+    plLog::Warning("XeSS: {}", szMessage);
+}
+
 namespace
 {
-  /// The XeSS mode whose ratio is closest to the context's display to render ratio. Within a mode the input size may
-  /// still change from frame to frame (dynamic resolution).
-  xess_quality_settings_t SelectQuality(const plUpscalerContextDesc& desc)
-  {
-    const float fRatio = static_cast<float>(desc.m_uiDisplayWidth) / plMath::Max(1.0f, static_cast<float>(desc.m_uiMaxRenderWidth));
-
-    struct Mode
-    {
-      xess_quality_settings_t m_Setting;
-      float m_fRatio;
-    };
-    const Mode modes[] = {
-      {XESS_QUALITY_SETTING_AA, 1.0f},
-      {XESS_QUALITY_SETTING_ULTRA_QUALITY_PLUS, 1.2f},
-      {XESS_QUALITY_SETTING_ULTRA_QUALITY, 1.3f},
-      {XESS_QUALITY_SETTING_QUALITY, 1.5f},
-      {XESS_QUALITY_SETTING_BALANCED, 1.7f},
-      {XESS_QUALITY_SETTING_PERFORMANCE, 2.0f},
-      {XESS_QUALITY_SETTING_ULTRA_PERFORMANCE, 3.0f},
-    };
-
-    xess_quality_settings_t best = XESS_QUALITY_SETTING_QUALITY;
-    float fBestError = plMath::MaxValue<float>();
-    for (const Mode& mode : modes)
-    {
-      const float fError = plMath::Abs(mode.m_fRatio - fRatio);
-      if (fError < fBestError)
-      {
-        fBestError = fError;
-        best = mode.m_Setting;
-      }
-    }
-    return best;
-  }
-
-  void XeSSLog(const char* szMessage, xess_logging_level_t level)
-  {
-    if (level >= XESS_LOGGING_LEVEL_ERROR)
-      plLog::Error("XeSS: {}", szMessage);
-    else
-      plLog::Warning("XeSS: {}", szMessage);
-  }
-
   ID3D12Resource* GetResource(plGALDevice& ref_device, plGALTextureHandle hTexture)
   {
     plGALNativeTexture texture;
@@ -133,16 +144,12 @@ namespace
 
       // XeSS explains rejected arguments only through its log.
       if (m_Functions.m_SetLoggingCallback != nullptr)
-        m_Functions.m_SetLoggingCallback(m_hContext, XESS_LOGGING_LEVEL_WARNING, &XeSSLog);
+        m_Functions.m_SetLoggingCallback(m_hContext, XESS_LOGGING_LEVEL_WARNING, &plXeSS::Log);
 
       xess_d3d12_init_params_t init = {};
       init.outputResolution = {m_Desc.m_uiDisplayWidth, m_Desc.m_uiDisplayHeight};
-      init.qualitySetting = SelectQuality(m_Desc);
-      init.initFlags = XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK;
-      if (m_Desc.m_bDepthInverted)
-        init.initFlags |= XESS_INIT_FLAG_INVERTED_DEPTH;
-      if (!m_Desc.m_bHDR)
-        init.initFlags |= XESS_INIT_FLAG_LDR_INPUT_COLOR;
+      init.qualitySetting = plXeSS::SelectQuality(m_Desc);
+      init.initFlags = plXeSS::GetInitFlags(m_Desc);
 
       const xess_result_t result = m_Functions.m_Init(m_hContext, &init);
       if (result != XESS_RESULT_SUCCESS)
@@ -232,11 +239,13 @@ plUpscalerCapabilities plUpscalerBackendXeSS::QueryCapabilities(plGALDevice& ref
   const plGALNativeDevice native = ref_device.GetNativeDevice();
   m_uiVendorId = native.m_uiVendorId;
 
-  // The Vulkan path of XeSS needs instance and device extensions enabled when the device is created.
-  if (native.m_Api != plGALNativeApi::D3D12)
+  if (native.m_Api == plGALNativeApi::D3D12)
+    caps.m_bSupported = LoadRuntime();
+  else if (native.m_Api == plGALNativeApi::Vulkan)
+    caps.m_bSupported = LoadRuntime() && plXeSSVulkan::IsDeviceReady(m_hLibrary);
+  else
     return caps;
 
-  caps.m_bSupported = LoadRuntime();
   caps.m_bSupportsTextureArrays = false;
   caps.m_bUsesReactiveMask = true;
   caps.m_bSupportsDynamicResolution = true;
@@ -248,6 +257,9 @@ plUniquePtr<plUpscalerContext> plUpscalerBackendXeSS::CreateContext(plGALDevice&
 {
   if (!LoadRuntime())
     return nullptr;
+
+  if (ref_device.GetNativeDevice().m_Api == plGALNativeApi::Vulkan)
+    return plXeSSVulkan::CreateContext(ref_device, m_hLibrary, desc);
 
   plUniquePtr<plXeSSUpscalerContext> pContext = PL_DEFAULT_NEW(plXeSSUpscalerContext, ref_device, m_Functions, desc);
   if (!pContext->Create())
